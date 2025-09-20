@@ -298,6 +298,119 @@ export const getGameStatus = (board, currentPlayer) => {
   return null
 }
 
+// Convert board to FEN notation for chess engines
+export const boardToFEN = (board, currentPlayer, moveHistory = []) => {
+  // Convert board to FEN piece placement
+  let fen = ''
+  for (let row = 0; row < 8; row++) {
+    let emptyCount = 0
+    for (let col = 0; col < 8; col++) {
+      const piece = board[row][col]
+      if (piece === null) {
+        emptyCount++
+      } else {
+        if (emptyCount > 0) {
+          fen += emptyCount
+          emptyCount = 0
+        }
+        fen += piece
+      }
+    }
+    if (emptyCount > 0) {
+      fen += emptyCount
+    }
+    if (row < 7) fen += '/'
+  }
+
+  // Add active color
+  fen += ` ${currentPlayer === COLORS.WHITE ? 'w' : 'b'}`
+
+  // Add castling availability (simplified - assumes castling available if king and rooks haven't moved)
+  let castling = ''
+  const whiteKingMoved = moveHistory.some(move => move.piece === 'K' && move.fromRow === 7 && move.fromCol === 4)
+  const blackKingMoved = moveHistory.some(move => move.piece === 'k' && move.fromRow === 0 && move.fromCol === 4)
+  const whiteKingsideRookMoved = moveHistory.some(move => move.piece === 'R' && move.fromRow === 7 && move.fromCol === 7)
+  const whiteQueensideRookMoved = moveHistory.some(move => move.piece === 'R' && move.fromRow === 7 && move.fromCol === 0)
+  const blackKingsideRookMoved = moveHistory.some(move => move.piece === 'r' && move.fromRow === 0 && move.fromCol === 7)
+  const blackQueensideRookMoved = moveHistory.some(move => move.piece === 'r' && move.fromRow === 0 && move.fromCol === 0)
+
+  if (!whiteKingMoved && !whiteKingsideRookMoved && board[7][4] === 'K' && board[7][7] === 'R') castling += 'K'
+  if (!whiteKingMoved && !whiteQueensideRookMoved && board[7][4] === 'K' && board[7][0] === 'R') castling += 'Q'
+  if (!blackKingMoved && !blackKingsideRookMoved && board[0][4] === 'k' && board[0][7] === 'r') castling += 'k'
+  if (!blackKingMoved && !blackQueensideRookMoved && board[0][4] === 'k' && board[0][0] === 'r') castling += 'q'
+
+  if (castling === '') castling = '-'
+  fen += ` ${castling}`
+
+  // Add en passant target square (simplified)
+  fen += ' -'
+
+  // Add halfmove clock and fullmove number (simplified)
+  fen += ' 0'
+  fen += ` ${Math.floor(moveHistory.length / 2) + 1}`
+
+  return fen
+}
+
+// Convert chess engine move notation to our format
+export const parseEngineMove = (moveStr) => {
+  if (!moveStr || moveStr.length < 4) return null
+
+  const fromFile = moveStr[0]
+  const fromRank = moveStr[1]
+  const toFile = moveStr[2]
+  const toRank = moveStr[3]
+  const promotion = moveStr[4] // if exists
+
+  const fromCol = fromFile.charCodeAt(0) - 'a'.charCodeAt(0)
+  const fromRow = 8 - parseInt(fromRank)
+  const toCol = toFile.charCodeAt(0) - 'a'.charCodeAt(0)
+  const toRow = 8 - parseInt(toRank)
+
+  return {
+    fromRow,
+    fromCol,
+    toRow,
+    toCol,
+    promotion: promotion || null
+  }
+}
+
+// Get AI move from Chess API
+export const getAIMove = async (board, currentPlayer, moveHistory = [], difficulty = 12) => {
+  try {
+    const fen = boardToFEN(board, currentPlayer, moveHistory)
+
+    const response = await fetch('https://chess-api.com/v1', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        fen: fen,
+        depth: Math.min(difficulty, 18), // Max depth 18 for free tier
+        maxThinkingTime: 50,
+        variants: 1
+      }),
+    })
+
+    if (!response.ok) {
+      throw new Error(`Chess API error: ${response.status}`)
+    }
+
+    const data = await response.json()
+
+    if (data.move) {
+      return parseEngineMove(data.move)
+    }
+
+    return null
+  } catch (error) {
+    console.error('Error getting AI move:', error)
+    return null
+  }
+}
+
 // Special moves implementation
 export const canCastle = (board, color, side, moveHistory = []) => {
   const row = color === COLORS.WHITE ? 7 : 0

@@ -8,6 +8,11 @@ A fully functional chess game built with React and JavaScript, featuring beautif
 - **Beautiful SVG Pieces**: Hand-crafted SVG graphics for all chess pieces
 - **Drag & Drop Interface**: Intuitive mouse-based piece movement
 - **Move Validation**: Comprehensive validation for all piece types
+- **AI Opponent**: Play against Stockfish 17 chess engine via Chess-API.com
+- **Multiple Game Modes**:
+  - Human vs Human (local multiplayer)
+  - Human vs AI (play as White or Black)
+- **AI Difficulty Levels**: Easy, Medium, Hard, and Expert (Depth 8-18)
 - **Special Moves**:
   - Castling (kingside and queenside)
   - En passant capture
@@ -21,14 +26,24 @@ A fully functional chess game built with React and JavaScript, featuring beautif
   - Valid move indicators during drag operations
   - Turn indicators
   - Game status messages
+  - AI thinking indicator
 - **Game Controls**:
+  - Game mode selector
+  - AI difficulty settings
   - New game button
   - Move counter
   - Current player indicator
 
 ## How to Play
 
-1. **Starting the Game**: White always moves first
+### Game Modes
+1. **Human vs Human**: Classic local multiplayer - two players take turns on the same computer
+2. **Human vs AI**: Play against Stockfish 17 chess engine
+   - Choose to play as White or Black
+   - Select AI difficulty level (Easy to Expert)
+
+### Playing the Game
+1. **Starting**: White always moves first
 2. **Moving Pieces**:
    - Click on a piece to select it, then click on the destination square
    - Or drag and drop pieces to their destination
@@ -37,7 +52,8 @@ A fully functional chess game built with React and JavaScript, featuring beautif
    - **Castling**: Move the king two squares toward a rook, and the rook will automatically move
    - **En Passant**: Available when an opponent's pawn moves two squares and lands next to your pawn
    - **Pawn Promotion**: Pawns automatically promote to Queens when reaching the opposite end
-5. **Game End**: The game detects checkmate and stalemate automatically
+5. **AI Games**: When playing against AI, wait for the "🤖 AI is thinking..." indicator
+6. **Game End**: The game detects checkmate and stalemate automatically
 
 ## Development
 
@@ -72,16 +88,18 @@ node src/test/chessLogic.test.js
 - **Vite**: Fast development server and build tool
 - **CSS Grid**: For precise board layout
 - **SVG Graphics**: Scalable vector graphics for chess pieces
+- **Chess-API.com**: Free Stockfish 17 chess engine API for AI opponent
 
 ### Architecture
 - **Component-Based**: Modular React components for maintainability
 - **Separation of Concerns**: Game logic separated from UI components
 - **Comprehensive Validation**: All chess rules implemented in dedicated logic module
+- **External AI Integration**: Uses Chess-API.com for powerful AI opponent
 
 ### Key Components
-- `ChessBoard.jsx`: Main game component handling UI and user interactions
+- `ChessBoard.jsx`: Main game component handling UI, user interactions, and AI integration
 - `ChessPieces.jsx`: SVG definitions for all chess pieces
-- `chessLogic.js`: Complete chess rule validation and game state management
+- `chessLogic.js`: Complete chess rule validation, game state management, and AI communication
 
 ## Game Rules Implemented
 

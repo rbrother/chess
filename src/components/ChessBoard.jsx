@@ -9,7 +9,8 @@ import {
   isValidMoveWithSpecial,
   makeSpecialMove,
   needsPawnPromotion,
-  promotePawn
+  promotePawn,
+  getAIMove
 } from '../utils/chessLogic'
 import './ChessBoard.css'
 
@@ -20,9 +21,17 @@ const ChessBoard = () => {
   const [draggedPiece, setDraggedPiece] = useState(null)
   const [gameStatus, setGameStatus] = useState(null)
   const [moveHistory, setMoveHistory] = useState([])
+  const [gameMode, setGameMode] = useState('human') // 'human' or 'ai'
+  const [aiDifficulty, setAiDifficulty] = useState(12)
+  const [isAiThinking, setIsAiThinking] = useState(false)
+  const [humanColor, setHumanColor] = useState(COLORS.WHITE)
 
   const canPlayerMovePiece = (piece) => {
     if (!piece) return false
+    if (gameMode === 'ai') {
+      // In AI mode, only allow human to move their pieces
+      return getPieceColor(piece) === humanColor && currentPlayer === humanColor
+    }
     return getPieceColor(piece) === currentPlayer
   }
 
@@ -74,13 +83,62 @@ const ChessBoard = () => {
 
     // Add move to history
     const move = { fromRow, fromCol, toRow, toCol, piece: board[fromRow][fromCol] }
-    setMoveHistory(prev => [...prev, move])
+    const newMoveHistory = [...moveHistory, move]
+    setMoveHistory(newMoveHistory)
 
     // Check game status
     const status = getGameStatus(newBoard, nextPlayer)
     setGameStatus(status)
 
+    // If AI mode and it's AI's turn, make AI move
+    if (gameMode === 'ai' && nextPlayer !== humanColor && !status) {
+      makeAIMove(newBoard, nextPlayer, newMoveHistory)
+    }
+
     return true
+  }
+
+  const makeAIMove = async (currentBoard, aiPlayer, currentMoveHistory) => {
+    setIsAiThinking(true)
+
+    try {
+      const aiMove = await getAIMove(currentBoard, aiPlayer, currentMoveHistory, aiDifficulty)
+
+      if (aiMove) {
+        const { fromRow, fromCol, toRow, toCol, promotion } = aiMove
+
+        // Validate AI move
+        if (isValidMoveWithSpecial(currentBoard, fromRow, fromCol, toRow, toCol, currentMoveHistory)) {
+          let newBoard = makeSpecialMove(currentBoard, fromRow, fromCol, toRow, toCol, currentMoveHistory)
+
+          if (newBoard) {
+            // Handle pawn promotion
+            const piece = currentBoard[fromRow][fromCol]
+            if (needsPawnPromotion(piece, toRow)) {
+              const promotionPiece = promotion || 'Q'
+              newBoard = promotePawn(newBoard, toRow, toCol, promotionPiece)
+            }
+
+            // Update board and switch back to human
+            setBoard(newBoard)
+            setCurrentPlayer(humanColor)
+
+            // Add AI move to history
+            const aiMoveRecord = { fromRow, fromCol, toRow, toCol, piece: currentBoard[fromRow][fromCol] }
+            setMoveHistory(prev => [...prev, aiMoveRecord])
+
+            // Check game status
+            const status = getGameStatus(newBoard, humanColor)
+            setGameStatus(status)
+          }
+        }
+      }
+    } catch (error) {
+      console.error('AI move failed:', error)
+      setGameStatus('AI move failed. Continue playing.')
+    } finally {
+      setIsAiThinking(false)
+    }
   }
 
   const handleDragStart = (e, row, col) => {
@@ -168,6 +226,25 @@ const ChessBoard = () => {
     setDraggedPiece(null)
     setGameStatus(null)
     setMoveHistory([])
+    setIsAiThinking(false)
+  }
+
+  const startAIGame = (playerColor) => {
+    resetGame()
+    setGameMode('ai')
+    setHumanColor(playerColor)
+
+    // If human chose black, AI (white) moves first
+    if (playerColor === COLORS.BLACK) {
+      setTimeout(() => {
+        makeAIMove(initialBoard, COLORS.WHITE, [])
+      }, 500)
+    }
+  }
+
+  const startHumanGame = () => {
+    resetGame()
+    setGameMode('human')
   }
 
   const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
@@ -176,12 +253,48 @@ const ChessBoard = () => {
   return (
     <div className="chess-game">
       <div className="game-info">
-        <h2>Current Player: {currentPlayer === COLORS.WHITE ? 'White' : 'Black'}</h2>
+        <h2>
+          {gameMode === 'ai' ? (
+            isAiThinking ? (
+              <span className="ai-thinking">🤖 AI is thinking...</span>
+            ) : (
+              `${gameMode === 'ai' ? (currentPlayer === humanColor ? 'Your' : 'AI') : 'Current'} Turn: ${currentPlayer === COLORS.WHITE ? 'White' : 'Black'}`
+            )
+          ) : (
+            `Current Player: ${currentPlayer === COLORS.WHITE ? 'White' : 'Black'}`
+          )}
+        </h2>
+
         {gameStatus && (
           <div className={`game-status ${gameStatus.includes('check') ? 'check' : ''}`}>
             {gameStatus}
           </div>
         )}
+
+        <div className="game-mode-selector">
+          <h3>Game Mode:</h3>
+          <div className="mode-buttons">
+            <button
+              className={`mode-button ${gameMode === 'human' ? 'active' : ''}`}
+              onClick={startHumanGame}
+            >
+              👥 Human vs Human
+            </button>
+            <button
+              className={`mode-button ${gameMode === 'ai' && humanColor === COLORS.WHITE ? 'active' : ''}`}
+              onClick={() => startAIGame(COLORS.WHITE)}
+            >
+              🤖 Play as White vs AI
+            </button>
+            <button
+              className={`mode-button ${gameMode === 'ai' && humanColor === COLORS.BLACK ? 'active' : ''}`}
+              onClick={() => startAIGame(COLORS.BLACK)}
+            >
+              🤖 Play as Black vs AI
+            </button>
+          </div>
+        </div>
+
         <div className="game-controls">
           <button className="reset-button" onClick={resetGame}>
             New Game
@@ -189,6 +302,23 @@ const ChessBoard = () => {
           <div className="move-count">
             Move: {Math.floor(moveHistory.length / 2) + 1}
           </div>
+          {gameMode === 'ai' && (
+            <div className="ai-controls">
+              <label>
+                AI Difficulty:
+                <select
+                  value={aiDifficulty}
+                  onChange={(e) => setAiDifficulty(parseInt(e.target.value))}
+                  disabled={isAiThinking}
+                >
+                  <option value={8}>Easy (Depth 8)</option>
+                  <option value={12}>Medium (Depth 12)</option>
+                  <option value={16}>Hard (Depth 16)</option>
+                  <option value={18}>Expert (Depth 18)</option>
+                </select>
+              </label>
+            </div>
+          )}
         </div>
       </div>
 
