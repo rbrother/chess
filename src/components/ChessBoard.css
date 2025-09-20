@@ -82,30 +82,46 @@
 .board-container {
   display: grid;
   grid-template-areas:
-    ". ranks"
-    "files board";
+    "ranks board"
+    ". files";
   grid-template-columns: 30px 480px;
   grid-template-rows: 480px 30px;
   gap: 5px;
-  align-items: center;
-  justify-items: center;
+  align-items: start;
+  justify-items: start;
 }
 
 .rank-labels {
   grid-area: ranks;
   display: flex;
   flex-direction: column;
-  height: 100%;
-  justify-content: space-around;
+  height: 480px;
+  justify-content: center;
   align-items: center;
+  padding-top: 3px; /* Account for board border */
+}
+
+.rank-label {
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .file-labels {
   grid-area: files;
   display: flex;
-  width: 100%;
-  justify-content: space-around;
+  width: 480px;
+  justify-content: center;
   align-items: center;
+  padding-left: 3px; /* Account for board border */
+}
+
+.file-label {
+  width: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .rank-label, .file-label {
